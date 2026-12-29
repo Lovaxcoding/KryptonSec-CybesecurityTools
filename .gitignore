@@ -1,0 +1,22 @@
+# Build directories
+build/
+cmake-build-*/
+cmake-build-debug/
+cmake-build-release/
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+build.ninja
+.ninja_*
+
+# CLion
+.idea/
+
+# Compiled files
+*.o
+*.a
+*.so
+*.out
