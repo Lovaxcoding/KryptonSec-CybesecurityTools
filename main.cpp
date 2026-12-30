@@ -16,6 +16,7 @@
 #include <QStringList>
 #include <QSizePolicy>
 #include <functional>
+#include "foundations/base64/base64.hpp"
 
 #include "foundations/caesar-cipher/caesar.hpp"
 
@@ -602,13 +603,123 @@ QWidget *createCaesarPage() {
 
     return page;
 }
+    QWidget *createBase64Page() {
+    auto *page = new QWidget;
+    auto *layout = new QVBoxLayout(page);
+
+    layout->setContentsMargins(32, 30, 32, 25);
+    layout->setSpacing(18);
+
+    // Back button
+    auto *backButton = new QPushButton("← Back to Foundations");
+    backButton->setObjectName("secondary");
+
+    connect(backButton, &QPushButton::clicked,
+            this, [this]() {
+        pages->setCurrentIndex(1);
+        navButtons[1]->setChecked(true);
+    });
+
+    // Header
+    auto *title = new QLabel("Base64 Encoder / Decoder");
+    title->setObjectName("pageTitle");
+
+    auto *description = new QLabel(
+        "Binary-to-text encoding / Encoding & Decoding"
+    );
+    description->setObjectName("muted");
+
+    // Input
+    auto *inputLabel = new QLabel("INPUT MESSAGE");
+
+    auto *input = new QTextEdit;
+    input->setPlaceholderText("Enter your text or Base64...");
+    input->setMinimumHeight(100);
+
+    // Actions
+    auto *actions = new QHBoxLayout;
+
+    auto *encodeButton = new QPushButton("Encode");
+    encodeButton->setObjectName("primary");
+
+    auto *decodeButton = new QPushButton("Decode");
+    decodeButton->setObjectName("secondary");
+
+    auto *clearButton = new QPushButton("Clear");
+    clearButton->setObjectName("secondary");
+
+    actions->addWidget(encodeButton);
+    actions->addWidget(decodeButton);
+    actions->addWidget(clearButton);
+    actions->addStretch();
+
+    // Output
+    auto *outputLabel = new QLabel("OUTPUT RESULT");
+
+    auto *output = new QTextEdit;
+    output->setReadOnly(true);
+    output->setPlaceholderText("Your result will appear here...");
+    output->setMinimumHeight(100);
+
+    // Encoding
+    connect(encodeButton, &QPushButton::clicked,
+            this, [input, output]() {
+
+        const std::string result = encode(
+            input->toPlainText().toStdString()
+        );
+
+        output->setPlainText(
+            QString::fromStdString(result)
+        );
+    });
+
+    // Decoding
+    connect(decodeButton, &QPushButton::clicked,
+            this, [input, output]() {
+
+        const std::string result = decode(
+            input->toPlainText().toStdString()
+        );
+
+        output->setPlainText(
+            QString::fromStdString(result)
+        );
+    });
+
+    // Clear
+    connect(clearButton, &QPushButton::clicked,
+            this, [input, output]() {
+        input->clear();
+        output->clear();
+    });
+
+    // Layout
+    layout->addWidget(backButton, 0, Qt::AlignLeft);
+    layout->addWidget(title);
+    layout->addWidget(description);
+
+    layout->addSpacing(15);
+
+    layout->addWidget(inputLabel);
+    layout->addWidget(input);
+
+    layout->addLayout(actions);
+
+    layout->addWidget(outputLabel);
+    layout->addWidget(output);
+
+    layout->addStretch();
+
+    return page;
+}
 
     QWidget *createModulePage(
-        const QString &titleText,
-        const QString &description,
-        const QStringList &modules,
-        std::function<void()> onFirstModule = {}
-    ) {
+    const QString &titleText,
+    const QString &description,
+    const QStringList &modules,
+    std::function<void(int)> onModuleSelected = {}
+) {
         auto *page = new QWidget;
         auto *layout = new QVBoxLayout(page);
 
@@ -641,7 +752,8 @@ QWidget *createCaesarPage() {
             grid->addWidget(card, i / 2, i % 2);
 
             // Connect the Explore button of the first module.
-            if (i == 0 && onFirstModule) {
+            // Connect the Explore button of each module.
+            if (onModuleSelected) {
                 auto *button = card->findChild<QPushButton *>();
 
                 if (button) {
@@ -649,7 +761,9 @@ QWidget *createCaesarPage() {
                         button,
                         &QPushButton::clicked,
                         this,
-                        onFirstModule
+                        [onModuleSelected, i]() {
+                            onModuleSelected(i);
+                        }
                     );
                 }
             }
@@ -759,11 +873,23 @@ QWidget *createCaesarPage() {
 
 
         pages->addWidget(createModulePage(
-            "Foundations",
-            "Cryptographic and fundamental security algorithms.",
-            {"Caesar Cipher", "Base64 Encoder", "Hashing"},
-            [this]() {
-                pages->setCurrentIndex(5);
+    "Foundations",
+    "Cryptographic and fundamental security algorithms.",
+    {"Caesar Cipher", "Base64 Encoder", "Hashing"},
+    [this](int moduleIndex) {
+
+            switch (moduleIndex) {
+                case 0:
+                    pages->setCurrentIndex(5);
+                    break;
+
+                case 1:
+                    pages->setCurrentIndex(6);
+                    break;
+
+                default:
+                    break;
+                }
             }
         ));
 
@@ -788,7 +914,8 @@ QWidget *createCaesarPage() {
 
         // Index 5: Caesar Cipher tool page.
         pages->addWidget(createCaesarPage());
-
+        // Index 6: Base64 Encoder / Decoder
+        pages->addWidget(createBase64Page());
         mainLayout->addWidget(topbar);
         mainLayout->addWidget(pages, 1);
 

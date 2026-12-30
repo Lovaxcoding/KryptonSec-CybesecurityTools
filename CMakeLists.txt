@@ -12,6 +12,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 add_subdirectory(foundations/caesar-cipher)
+add_subdirectory(foundations/base64)
 
 add_executable(KryptonSec
         main.cpp
@@ -20,4 +21,6 @@ add_executable(KryptonSec
 target_link_libraries(KryptonSec PRIVATE
         Qt6::Widgets
         caesar_core
+        base64_core
 )
+
