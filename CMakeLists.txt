@@ -13,6 +13,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 add_subdirectory(foundations/caesar-cipher)
 add_subdirectory(foundations/base64)
+add_subdirectory(foundations/hash-identifier)
 
 add_executable(KryptonSec
         main.cpp
@@ -22,5 +23,6 @@ target_link_libraries(KryptonSec PRIVATE
         Qt6::Widgets
         caesar_core
         base64_core
+        hashidentifier_core
 )
 

@@ -19,6 +19,7 @@
 #include "foundations/base64/base64.hpp"
 
 #include "foundations/caesar-cipher/caesar.hpp"
+#include "foundations/hash-identifier/hash_identifier.hpp"
 
 class MainWindow : public QMainWindow {
 public:
@@ -713,6 +714,118 @@ QWidget *createCaesarPage() {
 
     return page;
 }
+    QWidget *createHashIdentifierPage() {
+    auto *page = new QWidget;
+    auto *layout = new QVBoxLayout(page);
+
+    layout->setContentsMargins(32, 30, 32, 25);
+    layout->setSpacing(18);
+
+    // Back button
+    auto *backButton = new QPushButton("← Back to Foundations");
+    backButton->setObjectName("secondary");
+
+    connect(backButton, &QPushButton::clicked,
+            this, [this]() {
+        pages->setCurrentIndex(1);
+        navButtons[1]->setChecked(true);
+    });
+
+    // Header
+    auto *title = new QLabel("Hash Identifier");
+    title->setObjectName("pageTitle");
+
+    auto *description = new QLabel(
+        "Cryptographic hash recognition / Pattern-based identification"
+    );
+    description->setObjectName("muted");
+
+    // Input
+    auto *inputLabel = new QLabel("INPUT HASH");
+
+    auto *input = new QLineEdit;
+    input->setPlaceholderText("Enter a hash...");
+
+    // Actions
+    auto *actions = new QHBoxLayout;
+
+    auto *identifyButton = new QPushButton("Identify");
+    identifyButton->setObjectName("primary");
+
+    auto *clearButton = new QPushButton("Clear");
+    clearButton->setObjectName("secondary");
+
+    actions->addWidget(identifyButton);
+    actions->addWidget(clearButton);
+    actions->addStretch();
+
+    // Output
+    auto *outputLabel = new QLabel("IDENTIFICATION RESULTS");
+
+    auto *output = new QTextEdit;
+    output->setReadOnly(true);
+    output->setPlaceholderText(
+        "Detected algorithms will appear here..."
+    );
+    output->setMinimumHeight(180);
+
+    // Identification
+    connect(identifyButton, &QPushButton::clicked,
+            this, [input, output]() {
+
+        const std::string hash = input->text().toStdString();
+
+        if (hash.empty()) {
+            output->setPlainText("[-] Please enter a hash.");
+            return;
+        }
+
+        const std::vector<HashResult> results = identifyHash(hash);
+
+        if (results.empty()) {
+            output->setPlainText("[-] No matching hash format found.");
+            return;
+        }
+
+        QString resultText;
+
+        for (const HashResult& result : results) {
+            resultText += "Algorithm: "
+                + QString::fromStdString(result.name) + "\n";
+
+            resultText += "Description: "
+                + QString::fromStdString(result.description) + "\n\n";
+        }
+
+        output->setPlainText(resultText);
+    });
+
+    // Clear
+    connect(clearButton, &QPushButton::clicked,
+            this, [input, output]() {
+        input->clear();
+        output->clear();
+    });
+
+    // Layout
+    layout->addWidget(backButton, 0, Qt::AlignLeft);
+    layout->addWidget(title);
+    layout->addWidget(description);
+
+    layout->addSpacing(15);
+
+    layout->addWidget(inputLabel);
+    layout->addWidget(input);
+
+    layout->addLayout(actions);
+
+    layout->addWidget(outputLabel);
+    layout->addWidget(output);
+
+    layout->addStretch();
+
+    return page;
+}
 
     QWidget *createModulePage(
     const QString &titleText,
@@ -744,7 +857,7 @@ QWidget *createCaesarPage() {
                 modules[i],
                 "Cybersecurity development utility.",
                 titleText.toUpper(),
-                (i == 0 && titleText == "Foundations")
+                (titleText == "Foundations" && i <= 2)
                     ? "AVAILABLE"
                     : "PLANNED"
             );
@@ -886,7 +999,9 @@ QWidget *createCaesarPage() {
                 case 1:
                     pages->setCurrentIndex(6);
                     break;
-
+                case 2:
+                    pages->setCurrentIndex(7);
+                    break;
                 default:
                     break;
                 }
@@ -916,6 +1031,8 @@ QWidget *createCaesarPage() {
         pages->addWidget(createCaesarPage());
         // Index 6: Base64 Encoder / Decoder
         pages->addWidget(createBase64Page());
+        // Index 7: Hash Identifier
+        pages->addWidget(createHashIdentifierPage());
         mainLayout->addWidget(topbar);
         mainLayout->addWidget(pages, 1);
 
@@ -927,10 +1044,6 @@ QWidget *createCaesarPage() {
         navButtons[0]->setChecked(true);
     }
 };
-
-// --------------------------------
-// APPLICATION ENTRY POINT
-// --------------------------------
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
