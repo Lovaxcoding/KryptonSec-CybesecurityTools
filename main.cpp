@@ -1,4 +1,3 @@
-
 #include <QApplication>
 #include <QMainWindow>
 #include <QWidget>
@@ -6,6 +5,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
+#include <QUrlQuery>
 #include <QHBoxLayout>
 #include <QGridLayout>
 #include <QStackedWidget>
@@ -13,22 +13,36 @@
 #include <QList>
 #include <QTextEdit>
 #include <QSpinBox>
+#include <QFileDialog>
 #include <QStringList>
 #include <QSizePolicy>
+#include <QScrollArea>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QUrl>
+#include <QTimer>
 #include <functional>
-#include "foundations/base64/base64.hpp"
 
+#include "foundations/base64/base64.hpp"
 #include "foundations/caesar-cipher/caesar.hpp"
 #include "foundations/hash-identifier/hash_identifier.hpp"
+#include "foundations/file-identifier/file_reader.hpp"
+#include "foundations/file-identifier/file_identifier.hpp"
 
 class MainWindow : public QMainWindow {
 public:
     MainWindow(QWidget *parent = nullptr)
         : QMainWindow(parent) {
 
-        setWindowTitle("KryptonSec | Security Toolkit");
-        resize(1280, 820);
-        setMinimumSize(1000, 650);
+        setWindowTitle("KryptonSec // Security Arsenal");
+        resize(1360, 900);
+        setMinimumSize(1120, 720);
+
+        networkManager = new QNetworkAccessManager(this);
 
         applyTheme();
         setupInterface();
@@ -37,276 +51,419 @@ public:
 private:
     QStackedWidget *pages;
     QList<QPushButton*> navButtons;
+    QNetworkAccessManager *networkManager;
+
+    // Labels mis à jour dynamiquement
+    QLabel *weatherTempLabel = nullptr;
+    QLabel *weatherDescLabel = nullptr;
+    QLabel *weatherWindLabel = nullptr;
+    QVBoxLayout *newsLayout = nullptr;
 
     // --------------------------------
-    // THEME
+    // THEME — CRIMSON DARK RED HACKER
     // --------------------------------
 
-    void applyTheme() {
-        setStyleSheet(R"(
-            * {
-                font-family: "JetBrains Mono";
-            }
+void applyTheme() {
+    setStyleSheet(R"(
+        /* ==============================
+           GLOBAL
+        ============================== */
 
-            QMainWindow, QWidget#central {
-                background: #0D0D10;
-                color: #E4E4E7;
-            }
+        * {
+            font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", monospace;
+        }
 
-            QFrame#sidebar {
-                background: #131317;
-                border-right: 1px solid #292930;
-            }
+        QMainWindow,
+        QWidget#central,
+        QWidget#mainArea,
+        QStackedWidget {
+            background-color: #000000;
+            color: #E2E8F0;
+            border: none;
+        }
 
-            QLabel#logo {
-                color: #EF4444;
-                font-size: 21px;
-                font-weight: 900;
-            }
+        QScrollArea,
+        QScrollArea QWidget#qt_scrollarea_viewport {
+            background-color: #000000;
+            border: none;
+        }
 
-            QLabel#logoSub {
-                color: #777780;
-                font-size: 9px;
-                letter-spacing: 2px;
-            }
+        /* ==============================
+           SCROLLBAR
+        ============================== */
 
-            QLabel#section {
-                color: #686872;
-                font-size: 10px;
-                font-weight: bold;
-                padding-left: 10px;
-            }
+        QScrollBar:vertical {
+            background: #050505;
+            width: 8px;
+            margin: 0;
+            border: none;
+        }
 
-            QPushButton#nav {
-                background: transparent;
-                color: #92929D;
-                border: none;
-                border-radius: 7px;
-                text-align: left;
-                padding: 12px 14px;
-                font-size: 12px;
-            }
+        QScrollBar::handle:vertical {
+            background: #3F0A18;
+            border-radius: 4px;
+            min-height: 30px;
+        }
 
-            QPushButton#nav:hover {
-                background: #222228;
-                color: #FFFFFF;
-            }
+        QScrollBar::handle:vertical:hover {
+            background: #BE123C;
+        }
 
-            QPushButton#nav:checked {
-                background: #32191D;
-                color: #F87171;
-                border-left: 3px solid #DC2626;
-                font-weight: bold;
-            }
+        QScrollBar::add-line:vertical,
+        QScrollBar::sub-line:vertical {
+            height: 0;
+        }
 
-            QFrame#topbar {
-                background: #111115;
-                border-bottom: 1px solid #292930;
-            }
+        /* ==============================
+           SIDEBAR
+        ============================== */
 
-            QLabel#pageTitle {
-                font-size: 23px;
-                font-weight: bold;
-                color: #FAFAFA;
-            }
+        QFrame#sidebar {
+            background: #050505;
+            border-right: 1px solid #1A1A1F;
+        }
 
-            QLabel#muted {
-                color: #85858F;
-                font-size: 11px;
-            }
+        QLabel#logo {
+            color: #F43F5E;
+            font-size: 22px;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
 
-            QLabel#eyebrow {
-                color: #F87171;
-                font-size: 10px;
-                font-weight: bold;
-                letter-spacing: 2px;
-            }
+        QLabel#logoSub {
+            color: #64748B;
+            font-size: 9px;
+            letter-spacing: 3px;
+            font-weight: 600;
+        }
 
-            QFrame#hero {
-                background: #191419;
-                border: 1px solid #512329;
-                border-radius: 12px;
-            }
+        QLabel#section {
+            color: #475569;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            padding-left: 12px;
+            padding-top: 6px;
+        }
 
-            QLabel#heroTitle {
-                font-size: 25px;
-                font-weight: bold;
-                color: #FFFFFF;
-            }
+        /* ==============================
+           NAVIGATION
+        ============================== */
 
-            QLabel#heroDescription {
-                color: #A1A1AA;
-                font-size: 11px;
-            }
+        QPushButton#nav {
+            background: transparent;
+            color: #94A3B8;
+            border: none;
+            border-radius: 6px;
+            text-align: left;
+            padding: 11px 14px;
+            font-size: 12px;
+            font-weight: 500;
+        }
 
-            QFrame#card {
-                background: #17171C;
-                border: 1px solid #292930;
-                border-radius: 10px;
-            }
+        QPushButton#nav:hover {
+            background: #1A0A0E;
+            color: #FDA4AF;
+        }
 
-            QFrame#card:hover {
-                border: 1px solid #8B3038;
-                background: #1C1A20;
-            }
+        QPushButton#nav:checked {
+            background: #2A0A12;
+            color: #FB7185;
+            border-left: 3px solid #E11D48;
+            font-weight: 700;
+        }
 
-            QLabel#cardTitle {
-                color: #F4F4F5;
-                font-size: 14px;
-                font-weight: bold;
-            }
+        /* ==============================
+           PRIMARY BUTTON
+        ============================== */
 
-            QLabel#cardDescription {
-                color: #92929D;
-                font-size: 10px;
-            }
+        QPushButton#primary {
+            background: #BE123C;
+            color: #FFFFFF;
+            border: 1px solid #BE123C;
+            border-radius: 5px;
+            padding: 10px 18px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
 
-            QLabel#tag {
-                color: #F87171;
-                background: #32191D;
-                border-radius: 4px;
-                padding: 5px 8px;
-                font-size: 9px;
-            }
+        QPushButton#primary:hover {
+            background: #E11D48;
+            border-color: #E11D48;
+        }
 
-            QPushButton#primary {
-                background: #DC2626;
-                color: white;
-                border: none;
-                border-radius: 6px;
-                padding: 10px 16px;
-                font-size: 11px;
-                font-weight: bold;
-            }
+        QPushButton#primary:pressed {
+            background: #9F1239;
+            border-color: #9F1239;
+        }
 
-            QPushButton#primary:hover {
-                background: #EF4444;
-            }
+        QPushButton#primary:disabled {
+            background: #3F0A18;
+            color: #64748B;
+            border-color: #3F0A18;
+        }
 
-            QPushButton#secondary {
-                background: #25252C;
-                color: #D4D4D8;
-                border: 1px solid #38383F;
-                border-radius: 6px;
-                padding: 9px 14px;
-                font-size: 10px;
-            }
+        /* ==============================
+           SECONDARY BUTTON
+        ============================== */
 
-            QLineEdit {
-                background: #1B1B21;
-                color: white;
-                border: 1px solid #303038;
-                border-radius: 6px;
-                padding: 9px 12px;
-                font-size: 10px;
-            }
+        QPushButton#secondary {
+            background: #111113;
+            color: #CBD5E1;
+            border: 1px solid #2A2A32;
+            border-radius: 5px;
+            padding: 9px 15px;
+            font-size: 11px;
+            font-weight: 600;
+        }
 
-            QLineEdit:focus {
-                border: 1px solid #DC2626;
-            }
-            QTextEdit {
-    background: #15151A;
-    color: #E4E4E7;
-    border: 1px solid #303038;
-    border-radius: 8px;
-    padding: 12px;
-    font-size: 11px;
-    selection-background-color: #7F1D1D;
-    selection-color: #FFFFFF;
+        QPushButton#secondary:hover {
+            background: #1C1C20;
+            border-color: #BE123C;
+            color: #FDA4AF;
+        }
+
+        QPushButton#secondary:pressed {
+            background: #2A0A12;
+        }
+
+        QPushButton#secondary:disabled {
+            background: #080808;
+            color: #475569;
+            border-color: #16161A;
+        }
+
+        /* ==============================
+           TOPBAR
+        ============================== */
+
+        QFrame#topbar {
+            background: #050505;
+            border-bottom: 1px solid #1A1A1F;
+        }
+
+        QLabel#pageTitle {
+            font-size: 24px;
+            font-weight: 800;
+            color: #F8FAFC;
+            letter-spacing: -0.5px;
+        }
+
+        QLabel#muted {
+            color: #64748B;
+            font-size: 11px;
+        }
+
+        QLabel#eyebrow {
+            color: #FB7185;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 2.5px;
+        }
+
+        /* ==============================
+           HERO
+        ============================== */
+
+        QFrame#hero {
+            background: qlineargradient(
+                x1:0, y1:0, x2:1, y2:1,
+                stop:0 #1A0A0E,
+                stop:1 #0F0A0C
+            );
+            border: 1px solid #3F0A18;
+            border-radius: 10px;
+        }
+
+        QLabel#heroTitle {
+            font-size: 28px;
+            font-weight: 900;
+            color: #FFFFFF;
+            letter-spacing: -0.8px;
+        }
+
+        QLabel#heroDescription {
+            color: #94A3B8;
+            font-size: 12px;
+        }
+
+        /* ==============================
+           CARDS
+        ============================== */
+
+        QFrame#card {
+            background: #0A0A0A;
+            border: 1px solid #1A1A1F;
+            border-left: 3px solid #3F0A18;
+            border-radius: 8px;
+        }
+
+        QFrame#card:hover {
+            border: 1px solid #9F1239;
+            border-left: 3px solid #E11D48;
+            background: #120A0E;
+        }
+
+        QLabel#cardTitle {
+            color: #F1F5F9;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        QLabel#cardDescription {
+            color: #64748B;
+            font-size: 11px;
+        }
+
+        QLabel#tag {
+            color: #FDA4AF;
+            background: #2A0A12;
+            border: 1px solid #4C0519;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        /* ==============================
+           INPUTS
+        ============================== */
+
+        QLineEdit {
+            background: #080808;
+            color: #E2E8F0;
+            border: 1px solid #1E1E24;
+            border-radius: 5px;
+            padding: 9px 12px;
+            font-size: 11px;
+            selection-background-color: #9F1239;
+        }
+
+        QLineEdit:focus {
+            border: 1px solid #BE123C;
+            background: #100A0C;
+        }
+
+        QTextEdit {
+            background: #080808;
+            color: #E2E8F0;
+            border: 1px solid #1E1E24;
+            border-radius: 6px;
+            padding: 12px;
+            font-size: 11px;
+            selection-background-color: #9F1239;
+            selection-color: #FFFFFF;
+        }
+
+        QTextEdit:focus {
+            border: 1px solid #BE123C;
+            background: #0E0A0C;
+        }
+
+        QSpinBox {
+            background: #080808;
+            color: #FFFFFF;
+            border: 1px solid #1E1E24;
+            border-radius: 5px;
+            padding: 8px 10px;
+            font-size: 11px;
+        }
+
+        QSpinBox:focus {
+            border: 1px solid #BE123C;
+        }
+
+        QSpinBox::up-button,
+        QSpinBox::down-button {
+            background: #16161A;
+            border: none;
+            width: 22px;
+        }
+
+        QSpinBox::up-button:hover,
+        QSpinBox::down-button:hover {
+            background: #9F1239;
+        }
+
+        /* ==============================
+           INTEL CARDS
+        ============================== */
+
+        QFrame#intelCard {
+            background: #0A0A0A;
+            border: 1px solid #1A1A1F;
+            border-radius: 8px;
+        }
+
+        QLabel#intelTitle {
+            color: #F1F5F9;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        QLabel#intelMeta {
+            color: #64748B;
+            font-size: 10px;
+        }
+    )");
 }
 
-QTextEdit:focus {
-    border: 1px solid #DC2626;
-    background: #19191F;
-}
 
-QTextEdit:disabled {
-    color: #686872;
-    background: #111115;
-    border: 1px solid #25252C;
-}
-QSpinBox {
-    background: #1B1B21;
-    color: #FFFFFF;
-    border: 1px solid #303038;
-    border-radius: 6px;
-    padding: 8px 10px;
-    font-size: 11px;
-}
+    // --------------------------------
+    // HELPERS
+    // --------------------------------
+    QWidget *makeScrollable(QWidget *content) {
+        auto *scroll = new QScrollArea;
 
-QSpinBox:focus {
-    border: 1px solid #DC2626;
-}
+        scroll->setWidget(content);
+        scroll->setWidgetResizable(true);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        scroll->setFrameShape(QFrame::NoFrame);
 
-QSpinBox::up-button,
-QSpinBox::down-button {
-    background: #25252C;
-    border: none;
-    width: 20px;
-}
+        scroll->viewport()->setStyleSheet(
+            "background-color: #000000;"
+        );
 
-QSpinBox::up-button:hover,
-QSpinBox::down-button:hover {
-    background: #7F1D1D;
-}
-
-            QFrame#activity {
-                background: #17171C;
-                border: 1px solid #292930;
-                border-radius: 10px;
-            }
-        )");
+        return scroll;
     }
 
-    // --------------------------------
-    // REUSABLE COMPONENTS
-    // --------------------------------
-
-    QPushButton *createNav(
-        const QString &text,
-        int index
-    ) {
+    QPushButton *createNav(const QString &text, int index) {
         auto *button = new QPushButton(text);
-
         button->setObjectName("nav");
         button->setCheckable(true);
-        button->setMinimumHeight(40);
+        button->setMinimumHeight(42);
 
-        connect(button, &QPushButton::clicked,
-                this, [this, button, index]() {
-
+        connect(button, &QPushButton::clicked, this, [this, button, index]() {
             pages->setCurrentIndex(index);
-
-            for (auto *nav : navButtons) {
+            for (auto *nav : navButtons)
                 nav->setChecked(nav == button);
-            }
         });
 
         navButtons.append(button);
         return button;
     }
 
-    QFrame *createToolCard(
-        const QString &name,
-        const QString &description,
-        const QString &category,
-        const QString &status
-    ) {
+    QFrame *createToolCard(const QString &name, const QString &description,
+                           const QString &category, const QString &status) {
         auto *card = new QFrame;
         card->setObjectName("card");
-        card->setMinimumHeight(175);
+        card->setMinimumHeight(160);
+        card->setCursor(Qt::PointingHandCursor);
 
         auto *layout = new QVBoxLayout(card);
-        layout->setContentsMargins(18, 17, 18, 17);
-        layout->setSpacing(12);
+        layout->setContentsMargins(18, 16, 18, 16);
+        layout->setSpacing(10);
 
         auto *top = new QHBoxLayout;
-
         auto *tag = new QLabel(category);
         tag->setObjectName("tag");
 
         auto *state = new QLabel(status);
         state->setObjectName("muted");
+        state->setStyleSheet("font-size: 10px; font-weight: 600;");
 
         top->addWidget(tag);
         top->addStretch();
@@ -320,9 +477,9 @@ QSpinBox::down-button:hover {
         details->setWordWrap(true);
 
         auto *bottom = new QHBoxLayout;
-
-        auto *access = new QPushButton("Explore  →");
+        auto *access = new QPushButton("ACCESS →");
         access->setObjectName("secondary");
+        access->setFixedWidth(110);
 
         bottom->addWidget(access);
         bottom->addStretch();
@@ -337,27 +494,149 @@ QSpinBox::down-button:hover {
     }
 
     // --------------------------------
+    // API — WEATHER (Open-Meteo)
+    // --------------------------------
+    void fetchWeather() {
+        // Antananarivo, Madagascar
+        QUrl url("https://api.open-meteo.com/v1/forecast");
+        QUrlQuery query;
+        query.addQueryItem("latitude", "-18.8792");
+        query.addQueryItem("longitude", "47.5079");
+        query.addQueryItem("current", "temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m");
+        query.addQueryItem("timezone", "auto");
+        url.setQuery(query);
+
+        QNetworkRequest request(url);
+        request.setHeader(QNetworkRequest::UserAgentHeader, "KryptonSec/1.0");
+
+        auto *reply = networkManager->get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+            reply->deleteLater();
+            if (reply->error() != QNetworkReply::NoError) {
+                if (weatherTempLabel) weatherTempLabel->setText("--°C");
+                if (weatherDescLabel) weatherDescLabel->setText("Unavailable");
+                return;
+            }
+
+            const auto doc = QJsonDocument::fromJson(reply->readAll());
+            const auto current = doc.object()["current"].toObject();
+
+            const double temp = current["temperature_2m"].toDouble();
+            const int code = current["weather_code"].toInt();
+            const double wind = current["wind_speed_10m"].toDouble();
+            const int humidity = current["relative_humidity_2m"].toInt();
+
+            QString desc;
+            if (code == 0) desc = "Clear sky";
+            else if (code <= 3) desc = "Partly cloudy";
+            else if (code <= 48) desc = "Foggy";
+            else if (code <= 67) desc = "Rain";
+            else if (code <= 77) desc = "Snow";
+            else if (code <= 82) desc = "Rain showers";
+            else desc = "Storm";
+
+            if (weatherTempLabel)
+                weatherTempLabel->setText(QString("%1°C").arg(temp, 0, 'f', 1));
+            if (weatherDescLabel)
+                weatherDescLabel->setText(desc);
+            if (weatherWindLabel)
+                weatherWindLabel->setText(QString("Wind %1 km/h  •  Humidity %2%")
+                                             .arg(wind, 0, 'f', 0).arg(humidity));
+        });
+    }
+
+    // --------------------------------
+    // API — CYBER NEWS (HN Algolia)
+    // --------------------------------
+    void fetchCyberNews() {
+        QUrl url("https://hn.algolia.com/api/v1/search");
+        QUrlQuery query;
+        query.addQueryItem("query", "cybersecurity");
+        query.addQueryItem("tags", "story");
+        query.addQueryItem("hitsPerPage", "6");
+        url.setQuery(query);
+
+        QNetworkRequest request(url);
+        request.setHeader(QNetworkRequest::UserAgentHeader, "KryptonSec/1.0");
+
+        auto *reply = networkManager->get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+            reply->deleteLater();
+
+            // Clear previous
+            if (newsLayout) {
+                QLayoutItem *item;
+                while ((item = newsLayout->takeAt(0)) != nullptr) {
+                    if (item->widget()) item->widget()->deleteLater();
+                    delete item;
+                }
+            }
+
+            if (reply->error() != QNetworkReply::NoError) {
+                auto *fallback = new QLabel("Unable to reach intel feed.");
+                fallback->setObjectName("muted");
+                if (newsLayout) newsLayout->addWidget(fallback);
+                return;
+            }
+
+            const auto doc = QJsonDocument::fromJson(reply->readAll());
+            const auto hits = doc.object()["hits"].toArray();
+
+            int count = 0;
+            for (const auto &hit : hits) {
+                if (count >= 5) break;
+                const auto obj = hit.toObject();
+                const QString title = obj["title"].toString();
+                const QString author = obj["author"].toString();
+                const int points = obj["points"].toInt();
+
+                if (title.isEmpty()) continue;
+
+                auto *item = new QFrame;
+                item->setObjectName("intelCard");
+                auto *il = new QVBoxLayout(item);
+                il->setContentsMargins(12, 10, 12, 10);
+                il->setSpacing(4);
+
+                auto *t = new QLabel(title);
+                t->setObjectName("intelTitle");
+                t->setWordWrap(true);
+
+                auto *m = new QLabel(QString("by %1  •  %2 pts").arg(author).arg(points));
+                m->setObjectName("intelMeta");
+
+                il->addWidget(t);
+                il->addWidget(m);
+
+                if (newsLayout) newsLayout->addWidget(item);
+                ++count;
+            }
+
+            if (count == 0 && newsLayout) {
+                auto *empty = new QLabel("No recent intel.");
+                empty->setObjectName("muted");
+                newsLayout->addWidget(empty);
+            }
+        });
+    }
+
+    // --------------------------------
     // DASHBOARD
     // --------------------------------
-
     QWidget *createDashboard() {
-        auto *page = new QWidget;
-        auto *layout = new QVBoxLayout(page);
-
-        layout->setContentsMargins(32, 28, 32, 24);
+        auto *content = new QWidget;
+        auto *layout = new QVBoxLayout(content);
+        layout->setContentsMargins(36, 28, 36, 36);
         layout->setSpacing(22);
 
-        // Welcome section
-
-        auto *eyebrow = new QLabel("OVERVIEW / MAIN");
+        // Header
+        auto *eyebrow = new QLabel("OVERVIEW // COMMAND");
         eyebrow->setObjectName("eyebrow");
 
-        auto *title = new QLabel("Dashboard");
+        auto *title = new QLabel("Command Center");
         title->setObjectName("pageTitle");
 
-        auto *subtitle = new QLabel(
-            "Your personal cybersecurity development environment."
-        );
+        auto *subtitle = new QLabel("Operational cybersecurity toolkit — offline core, live intel.");
         subtitle->setObjectName("muted");
 
         layout->addWidget(eyebrow);
@@ -365,35 +644,31 @@ QSpinBox::down-button:hover {
         layout->addWidget(subtitle);
 
         // Hero
-
         auto *hero = new QFrame;
         hero->setObjectName("hero");
-        hero->setMinimumHeight(175);
+        hero->setMinimumHeight(150);
 
         auto *heroLayout = new QVBoxLayout(hero);
-        heroLayout->setContentsMargins(25, 20, 25, 20);
-        heroLayout->setSpacing(10);
+        heroLayout->setContentsMargins(26, 20, 26, 20);
+        heroLayout->setSpacing(8);
 
-        auto *heroLabel = new QLabel("KRYPTONSEC / TOOLKIT");
+        auto *heroLabel = new QLabel("KRYPTONSEC // ARSENAL");
         heroLabel->setObjectName("eyebrow");
 
-        auto *heroTitle = new QLabel(
-            "Build. Understand. Secure."
-        );
+        auto *heroTitle = new QLabel("Build. Break. Secure.");
         heroTitle->setObjectName("heroTitle");
 
         auto *heroDescription = new QLabel(
-            "A collection of cybersecurity tools built from scratch in C++."
+            "Low-level security tools written from scratch in modern C++. No black-box dependencies."
         );
         heroDescription->setObjectName("heroDescription");
 
-        auto *heroButton = new QPushButton("Explore Foundations  →");
+        auto *heroButton = new QPushButton("ENTER FOUNDATIONS →");
         heroButton->setObjectName("primary");
+        heroButton->setFixedWidth(210);
 
-        connect(heroButton, &QPushButton::clicked,
-                this, [this]() {
+        connect(heroButton, &QPushButton::clicked, this, [this]() {
             pages->setCurrentIndex(1);
-
             for (int i = 0; i < navButtons.size(); ++i)
                 navButtons[i]->setChecked(i == 1);
         });
@@ -401,442 +676,507 @@ QSpinBox::down-button:hover {
         heroLayout->addWidget(heroLabel);
         heroLayout->addWidget(heroTitle);
         heroLayout->addWidget(heroDescription);
-        heroLayout->addSpacing(5);
+        heroLayout->addSpacing(4);
         heroLayout->addWidget(heroButton, 0, Qt::AlignLeft);
 
         layout->addWidget(hero);
 
-        // Section heading
-
+        // Modules section
         auto *section = new QHBoxLayout;
-
-        auto *toolsTitle = new QLabel("Tool Categories");
+        auto *toolsTitle = new QLabel("Modules");
         toolsTitle->setObjectName("pageTitle");
+        toolsTitle->setStyleSheet("font-size: 18px;");
 
-        auto *count = new QLabel("03 MODULES");
+        auto *count = new QLabel("04 UNITS");
         count->setObjectName("eyebrow");
 
         section->addWidget(toolsTitle);
         section->addStretch();
         section->addWidget(count);
-
         layout->addLayout(section);
-
-        // Cards
 
         auto *grid = new QGridLayout;
         grid->setSpacing(14);
 
-        grid->addWidget(
-            createToolCard(
-                "Foundations",
-                "Cryptography, encoding and fundamental algorithms.",
-                "CORE",
-                "01 AVAILABLE"
-            ), 0, 0
-        );
+        grid->addWidget(createToolCard(
+            "Foundations",
+            "Cryptography, encoding, hashing and file signature analysis.",
+            "CORE", "ONLINE"), 0, 0);
 
-        grid->addWidget(
-            createToolCard(
-                "Networking",
-                "Network communication and analysis utilities.",
-                "NETWORK",
-                "COMING SOON"
-            ), 0, 1
-        );
+        grid->addWidget(createToolCard(
+            "Networking",
+            "Raw sockets, scanners and protocol utilities.",
+            "NET", "LOCKED"), 0, 1);
 
-        grid->addWidget(
-            createToolCard(
-                "System",
-                "System inspection and security utilities.",
-                "SYSTEM",
-                "COMING SOON"
-            ), 1, 0
-        );
+        grid->addWidget(createToolCard(
+            "System",
+            "Process inspection, memory and filesystem tools.",
+            "SYS", "LOCKED"), 1, 0);
 
-        grid->addWidget(
-            createToolCard(
-                "Shared",
-                "Reusable libraries and common components.",
-                "LIBRARY",
-                "IN DEVELOPMENT"
-            ), 1, 1
-        );
+        grid->addWidget(createToolCard(
+            "Shared Core",
+            "Common primitives and reusable security components.",
+            "LIB", "DEV"), 1, 1);
 
         layout->addLayout(grid);
+
+        // ========== LIVE INTEL + WEATHER ==========
+        auto *intelHeader = new QHBoxLayout;
+        auto *intelTitle = new QLabel("Live Intel");
+        intelTitle->setObjectName("pageTitle");
+        intelTitle->setStyleSheet("font-size: 18px;");
+
+        auto *refreshBtn = new QPushButton("REFRESH");
+        refreshBtn->setObjectName("secondary");
+        refreshBtn->setFixedWidth(100);
+        connect(refreshBtn, &QPushButton::clicked, this, [this]() {
+            fetchWeather();
+            fetchCyberNews();
+        });
+
+        intelHeader->addWidget(intelTitle);
+        intelHeader->addStretch();
+        intelHeader->addWidget(refreshBtn);
+        layout->addLayout(intelHeader);
+
+        auto *intelRow = new QHBoxLayout;
+        intelRow->setSpacing(16);
+
+        // --- Weather Card ---
+        auto *weatherCard = new QFrame;
+        weatherCard->setObjectName("card");
+        weatherCard->setMinimumWidth(260);
+        weatherCard->setMaximumWidth(300);
+
+        auto *wLayout = new QVBoxLayout(weatherCard);
+        wLayout->setContentsMargins(18, 16, 18, 16);
+        wLayout->setSpacing(8);
+
+        auto *wTag = new QLabel("LOCAL");
+        wTag->setObjectName("tag");
+
+        auto *wLoc = new QLabel("Antananarivo, MG");
+        wLoc->setObjectName("muted");
+        wLoc->setStyleSheet("font-size: 11px;");
+
+        weatherTempLabel = new QLabel("--°C");
+        weatherTempLabel->setStyleSheet("font-size: 32px; font-weight: 800; color: #F8FAFC;");
+
+        weatherDescLabel = new QLabel("Loading...");
+        weatherDescLabel->setObjectName("cardTitle");
+
+        weatherWindLabel = new QLabel("");
+        weatherWindLabel->setObjectName("muted");
+
+        wLayout->addWidget(wTag, 0, Qt::AlignLeft);
+        wLayout->addWidget(wLoc);
+        wLayout->addSpacing(6);
+        wLayout->addWidget(weatherTempLabel);
+        wLayout->addWidget(weatherDescLabel);
+        wLayout->addWidget(weatherWindLabel);
+        wLayout->addStretch();
+
+        // --- News Card ---
+        auto *newsCard = new QFrame;
+        newsCard->setObjectName("card");
+
+        auto *nLayout = new QVBoxLayout(newsCard);
+        nLayout->setContentsMargins(18, 16, 18, 16);
+        nLayout->setSpacing(10);
+
+        auto *nHeader = new QHBoxLayout;
+        auto *nTag = new QLabel("THREAT FEED");
+        nTag->setObjectName("tag");
+        auto *nSrc = new QLabel("Hacker News • filtered");
+        nSrc->setObjectName("muted");
+        nSrc->setStyleSheet("font-size: 10px;");
+
+        nHeader->addWidget(nTag);
+        nHeader->addStretch();
+        nHeader->addWidget(nSrc);
+
+        nLayout->addLayout(nHeader);
+
+        newsLayout = new QVBoxLayout;
+        newsLayout->setSpacing(8);
+        nLayout->addLayout(newsLayout);
+        nLayout->addStretch();
+
+        intelRow->addWidget(weatherCard);
+        intelRow->addWidget(newsCard, 1);
+
+        layout->addLayout(intelRow);
         layout->addStretch();
 
-        // Footer
+        // Trigger first fetch
+        QTimer::singleShot(300, this, [this]() {
+            fetchWeather();
+            fetchCyberNews();
+        });
 
-        // auto *footer = new QLabel(
-        //     "KRYPTONSEC-CPP  /  C++20  /  QT6  /  BUILD 01"
-        // );
-        // footer->setObjectName("muted");
-        //
-        // layout->addWidget(footer);
-
-        return page;
+        return makeScrollable(content);
     }
 
     // --------------------------------
-    // MODULE PAGES
+    // TOOL PAGES (scrollable)
     // --------------------------------
+    QWidget *createCaesarPage() {
+        auto *content = new QWidget;
+        auto *layout = new QVBoxLayout(content);
+        layout->setContentsMargins(36, 30, 36, 36);
+        layout->setSpacing(16);
 
-QWidget *createCaesarPage() {
-    auto *page = new QWidget;
-    auto *layout = new QVBoxLayout(page);
+        auto *backButton = new QPushButton("← BACK TO FOUNDATIONS");
+        backButton->setObjectName("secondary");
+        connect(backButton, &QPushButton::clicked, this, [this]() {
+            pages->setCurrentIndex(1);
+            navButtons[1]->setChecked(true);
+        });
 
-    layout->setContentsMargins(32, 30, 32, 25);
-    layout->setSpacing(18);
+        auto *title = new QLabel("Caesar Cipher");
+        title->setObjectName("pageTitle");
 
-    // Header
-    auto *backButton = new QPushButton("← Back to Foundations");
-    backButton->setObjectName("secondary");
+        auto *description = new QLabel("Classical substitution cipher — Encryption & Decryption");
+        description->setObjectName("muted");
 
-    connect(backButton, &QPushButton::clicked,
-            this, [this]() {
-        pages->setCurrentIndex(1);
-        navButtons[1]->setChecked(true);
-    });
+        auto *inputLabel = new QLabel("INPUT MESSAGE");
+        inputLabel->setObjectName("eyebrow");
 
-    auto *title = new QLabel("Caesar Cipher");
-    title->setObjectName("pageTitle");
+        auto *input = new QTextEdit;
+        input->setPlaceholderText("Enter plaintext or ciphertext...");
+        input->setMinimumHeight(90);
 
-    auto *description = new QLabel(
-        "Classical substitution cipher / Encryption & Decryption"
-    );
-    description->setObjectName("muted");
+        auto *keyLabel = new QLabel("ROTATION KEY (0-25)");
+        keyLabel->setObjectName("eyebrow");
 
-    // Input
-    auto *inputLabel = new QLabel("INPUT MESSAGE");
+        auto *key = new QSpinBox;
+        key->setRange(0, 25);
+        key->setValue(3);
+        key->setFixedWidth(120);
 
-    auto *input = new QTextEdit;
-    input->setPlaceholderText("Enter your message...");
-    input->setMinimumHeight(70);
+        auto *actions = new QHBoxLayout;
+        auto *encryptButton = new QPushButton("ENCRYPT");
+        encryptButton->setObjectName("primary");
+        auto *decryptButton = new QPushButton("DECRYPT");
+        decryptButton->setObjectName("secondary");
+        auto *clearButton = new QPushButton("CLEAR");
+        clearButton->setObjectName("secondary");
 
-    // Key
-    auto *keyLabel = new QLabel("ROTATION KEY");
+        actions->addWidget(encryptButton);
+        actions->addWidget(decryptButton);
+        actions->addWidget(clearButton);
+        actions->addStretch();
 
-    auto *key = new QSpinBox;
-    key->setRange(0, 25);
-    key->setValue(3);
+        auto *outputLabel = new QLabel("OUTPUT");
+        outputLabel->setObjectName("eyebrow");
 
-    // Actions
-    auto *actions = new QHBoxLayout;
+        auto *output = new QTextEdit;
+        output->setReadOnly(true);
+        output->setPlaceholderText("Result will appear here...");
+        output->setMinimumHeight(90);
 
-    auto *encryptButton = new QPushButton("Encrypt");
-    encryptButton->setObjectName("primary");
+        connect(encryptButton, &QPushButton::clicked, this, [input, output, key]() {
+            CaesarCipher cipher(key->value());
+            output->setPlainText(QString::fromStdString(
+                cipher.encrypt(input->toPlainText().toStdString())));
+        });
 
-    auto *decryptButton = new QPushButton("Decrypt");
-    decryptButton->setObjectName("secondary");
+        connect(decryptButton, &QPushButton::clicked, this, [input, output, key]() {
+            CaesarCipher cipher(key->value());
+            output->setPlainText(QString::fromStdString(
+                cipher.decrypt(input->toPlainText().toStdString())));
+        });
 
-    auto *clearButton = new QPushButton("Clear");
-    clearButton->setObjectName("secondary");
+        connect(clearButton, &QPushButton::clicked, this, [input, output]() {
+            input->clear();
+            output->clear();
+        });
 
-    actions->addWidget(encryptButton);
-    actions->addWidget(decryptButton);
-    actions->addWidget(clearButton);
-    actions->addStretch();
+        layout->addWidget(backButton, 0, Qt::AlignLeft);
+        layout->addWidget(title);
+        layout->addWidget(description);
+        layout->addSpacing(10);
+        layout->addWidget(inputLabel);
+        layout->addWidget(input);
+        layout->addWidget(keyLabel);
+        layout->addWidget(key);
+        layout->addLayout(actions);
+        layout->addWidget(outputLabel);
+        layout->addWidget(output);
+        layout->addStretch();
 
-    // Output
-    auto *outputLabel = new QLabel("OUTPUT RESULT");
+        return makeScrollable(content);
+    }
 
-    auto *output = new QTextEdit;
-    output->setReadOnly(true);
-    output->setPlaceholderText("Your result will appear here...");
-    output->setMinimumHeight(70);
-
-    // Encryption
-    connect(encryptButton, &QPushButton::clicked,
-            this, [input, output, key]() {
-
-        CaesarCipher cipher(key->value());
-
-        const std::string result = cipher.encrypt(
-            input->toPlainText().toStdString()
-        );
-
-        output->setPlainText(
-            QString::fromStdString(result)
-        );
-    });
-
-    // Decryption
-    connect(decryptButton, &QPushButton::clicked,
-            this, [input, output, key]() {
-
-        CaesarCipher cipher(key->value());
-
-        const std::string result = cipher.decrypt(
-            input->toPlainText().toStdString()
-        );
-
-        output->setPlainText(
-            QString::fromStdString(result)
-        );
-    });
-
-    // Clear
-    connect(clearButton, &QPushButton::clicked,
-            this, [input, output]() {
-        input->clear();
-        output->clear();
-    });
-
-    layout->addWidget(backButton, 0, Qt::AlignLeft);
-    layout->addWidget(title);
-    layout->addWidget(description);
-
-    layout->addSpacing(15);
-
-    layout->addWidget(inputLabel);
-    layout->addWidget(input);
-
-    layout->addWidget(keyLabel);
-    layout->addWidget(key);
-
-    layout->addLayout(actions);
-
-    layout->addWidget(outputLabel);
-    layout->addWidget(output);
-
-    layout->addStretch();
-
-    return page;
-}
     QWidget *createBase64Page() {
-    auto *page = new QWidget;
-    auto *layout = new QVBoxLayout(page);
+        auto *content = new QWidget;
+        auto *layout = new QVBoxLayout(content);
+        layout->setContentsMargins(36, 30, 36, 36);
+        layout->setSpacing(16);
 
-    layout->setContentsMargins(32, 30, 32, 25);
-    layout->setSpacing(18);
+        auto *backButton = new QPushButton("← BACK TO FOUNDATIONS");
+        backButton->setObjectName("secondary");
+        connect(backButton, &QPushButton::clicked, this, [this]() {
+            pages->setCurrentIndex(1);
+            navButtons[1]->setChecked(true);
+        });
 
-    // Back button
-    auto *backButton = new QPushButton("← Back to Foundations");
-    backButton->setObjectName("secondary");
+        auto *title = new QLabel("Base64 Encoder / Decoder");
+        title->setObjectName("pageTitle");
 
-    connect(backButton, &QPushButton::clicked,
-            this, [this]() {
-        pages->setCurrentIndex(1);
-        navButtons[1]->setChecked(true);
-    });
+        auto *description = new QLabel("Binary-to-text encoding — Encode & Decode");
+        description->setObjectName("muted");
 
-    // Header
-    auto *title = new QLabel("Base64 Encoder / Decoder");
-    title->setObjectName("pageTitle");
+        auto *inputLabel = new QLabel("INPUT");
+        inputLabel->setObjectName("eyebrow");
 
-    auto *description = new QLabel(
-        "Binary-to-text encoding / Encoding & Decoding"
-    );
-    description->setObjectName("muted");
+        auto *input = new QTextEdit;
+        input->setPlaceholderText("Enter text or Base64 string...");
+        input->setMinimumHeight(120);
 
-    // Input
-    auto *inputLabel = new QLabel("INPUT MESSAGE");
+        auto *actions = new QHBoxLayout;
+        auto *encodeButton = new QPushButton("ENCODE");
+        encodeButton->setObjectName("primary");
+        auto *decodeButton = new QPushButton("DECODE");
+        decodeButton->setObjectName("secondary");
+        auto *clearButton = new QPushButton("CLEAR");
+        clearButton->setObjectName("secondary");
 
-    auto *input = new QTextEdit;
-    input->setPlaceholderText("Enter your text or Base64...");
-    input->setMinimumHeight(100);
+        actions->addWidget(encodeButton);
+        actions->addWidget(decodeButton);
+        actions->addWidget(clearButton);
+        actions->addStretch();
 
-    // Actions
-    auto *actions = new QHBoxLayout;
+        auto *outputLabel = new QLabel("OUTPUT");
+        outputLabel->setObjectName("eyebrow");
 
-    auto *encodeButton = new QPushButton("Encode");
-    encodeButton->setObjectName("primary");
+        auto *output = new QTextEdit;
+        output->setReadOnly(true);
+        output->setPlaceholderText("Result will appear here...");
+        output->setMinimumHeight(120);
 
-    auto *decodeButton = new QPushButton("Decode");
-    decodeButton->setObjectName("secondary");
+        connect(encodeButton, &QPushButton::clicked, this, [input, output]() {
+            output->setPlainText(QString::fromStdString(
+                encode(input->toPlainText().toStdString())));
+        });
 
-    auto *clearButton = new QPushButton("Clear");
-    clearButton->setObjectName("secondary");
+        connect(decodeButton, &QPushButton::clicked, this, [input, output]() {
+            output->setPlainText(QString::fromStdString(
+                decode(input->toPlainText().toStdString())));
+        });
 
-    actions->addWidget(encodeButton);
-    actions->addWidget(decodeButton);
-    actions->addWidget(clearButton);
-    actions->addStretch();
+        connect(clearButton, &QPushButton::clicked, this, [input, output]() {
+            input->clear();
+            output->clear();
+        });
 
-    // Output
-    auto *outputLabel = new QLabel("OUTPUT RESULT");
+        layout->addWidget(backButton, 0, Qt::AlignLeft);
+        layout->addWidget(title);
+        layout->addWidget(description);
+        layout->addSpacing(10);
+        layout->addWidget(inputLabel);
+        layout->addWidget(input);
+        layout->addLayout(actions);
+        layout->addWidget(outputLabel);
+        layout->addWidget(output);
+        layout->addStretch();
 
-    auto *output = new QTextEdit;
-    output->setReadOnly(true);
-    output->setPlaceholderText("Your result will appear here...");
-    output->setMinimumHeight(100);
+        return makeScrollable(content);
+    }
 
-    // Encoding
-    connect(encodeButton, &QPushButton::clicked,
-            this, [input, output]() {
-
-        const std::string result = encode(
-            input->toPlainText().toStdString()
-        );
-
-        output->setPlainText(
-            QString::fromStdString(result)
-        );
-    });
-
-    // Decoding
-    connect(decodeButton, &QPushButton::clicked,
-            this, [input, output]() {
-
-        const std::string result = decode(
-            input->toPlainText().toStdString()
-        );
-
-        output->setPlainText(
-            QString::fromStdString(result)
-        );
-    });
-
-    // Clear
-    connect(clearButton, &QPushButton::clicked,
-            this, [input, output]() {
-        input->clear();
-        output->clear();
-    });
-
-    // Layout
-    layout->addWidget(backButton, 0, Qt::AlignLeft);
-    layout->addWidget(title);
-    layout->addWidget(description);
-
-    layout->addSpacing(15);
-
-    layout->addWidget(inputLabel);
-    layout->addWidget(input);
-
-    layout->addLayout(actions);
-
-    layout->addWidget(outputLabel);
-    layout->addWidget(output);
-
-    layout->addStretch();
-
-    return page;
-}
     QWidget *createHashIdentifierPage() {
-    auto *page = new QWidget;
-    auto *layout = new QVBoxLayout(page);
+        auto *content = new QWidget;
+        auto *layout = new QVBoxLayout(content);
+        layout->setContentsMargins(36, 30, 36, 36);
+        layout->setSpacing(16);
 
-    layout->setContentsMargins(32, 30, 32, 25);
-    layout->setSpacing(18);
+        auto *backButton = new QPushButton("← BACK TO FOUNDATIONS");
+        backButton->setObjectName("secondary");
+        connect(backButton, &QPushButton::clicked, this, [this]() {
+            pages->setCurrentIndex(1);
+            navButtons[1]->setChecked(true);
+        });
 
-    // Back button
-    auto *backButton = new QPushButton("← Back to Foundations");
-    backButton->setObjectName("secondary");
+        auto *title = new QLabel("Hash Identifier");
+        title->setObjectName("pageTitle");
 
-    connect(backButton, &QPushButton::clicked,
-            this, [this]() {
-        pages->setCurrentIndex(1);
-        navButtons[1]->setChecked(true);
-    });
+        auto *description = new QLabel("Cryptographic hash recognition — Pattern matching");
+        description->setObjectName("muted");
 
-    // Header
-    auto *title = new QLabel("Hash Identifier");
-    title->setObjectName("pageTitle");
+        auto *inputLabel = new QLabel("HASH STRING");
+        inputLabel->setObjectName("eyebrow");
 
-    auto *description = new QLabel(
-        "Cryptographic hash recognition / Pattern-based identification"
-    );
-    description->setObjectName("muted");
+        auto *input = new QLineEdit;
+        input->setPlaceholderText("Paste hash here...");
 
-    // Input
-    auto *inputLabel = new QLabel("INPUT HASH");
+        auto *actions = new QHBoxLayout;
+        auto *identifyButton = new QPushButton("IDENTIFY");
+        identifyButton->setObjectName("primary");
+        auto *clearButton = new QPushButton("CLEAR");
+        clearButton->setObjectName("secondary");
 
-    auto *input = new QLineEdit;
-    input->setPlaceholderText("Enter a hash...");
+        actions->addWidget(identifyButton);
+        actions->addWidget(clearButton);
+        actions->addStretch();
 
-    // Actions
-    auto *actions = new QHBoxLayout;
+        auto *outputLabel = new QLabel("RESULTS");
+        outputLabel->setObjectName("eyebrow");
 
-    auto *identifyButton = new QPushButton("Identify");
-    identifyButton->setObjectName("primary");
+        auto *output = new QTextEdit;
+        output->setReadOnly(true);
+        output->setPlaceholderText("Detected algorithms will appear here...");
+        output->setMinimumHeight(220);
 
-    auto *clearButton = new QPushButton("Clear");
-    clearButton->setObjectName("secondary");
+        connect(identifyButton, &QPushButton::clicked, this, [input, output]() {
+            const std::string hash = input->text().toStdString();
+            if (hash.empty()) {
+                output->setPlainText("[-] No hash provided.");
+                return;
+            }
 
-    actions->addWidget(identifyButton);
-    actions->addWidget(clearButton);
-    actions->addStretch();
+            const auto results = identifyHash(hash);
+            if (results.empty()) {
+                output->setPlainText("[-] No matching signature found.");
+                return;
+            }
 
-    // Output
-    auto *outputLabel = new QLabel("IDENTIFICATION RESULTS");
+            QString resultText;
+            for (const auto& result : results) {
+                resultText += "▸ " + QString::fromStdString(result.name) + "\n";
+                resultText += "  " + QString::fromStdString(result.description) + "\n\n";
+            }
+            output->setPlainText(resultText);
+        });
 
-    auto *output = new QTextEdit;
-    output->setReadOnly(true);
-    output->setPlaceholderText(
-        "Detected algorithms will appear here..."
-    );
-    output->setMinimumHeight(180);
+        connect(clearButton, &QPushButton::clicked, this, [input, output]() {
+            input->clear();
+            output->clear();
+        });
 
-    // Identification
-    connect(identifyButton, &QPushButton::clicked,
-            this, [input, output]() {
+        layout->addWidget(backButton, 0, Qt::AlignLeft);
+        layout->addWidget(title);
+        layout->addWidget(description);
+        layout->addSpacing(10);
+        layout->addWidget(inputLabel);
+        layout->addWidget(input);
+        layout->addLayout(actions);
+        layout->addWidget(outputLabel);
+        layout->addWidget(output);
+        layout->addStretch();
 
-        const std::string hash = input->text().toStdString();
+        return makeScrollable(content);
+    }
 
-        if (hash.empty()) {
-            output->setPlainText("[-] Please enter a hash.");
-            return;
-        }
+    QWidget *createFileIdentifierPage() {
+        auto *content = new QWidget;
+        auto *layout = new QVBoxLayout(content);
+        layout->setContentsMargins(36, 30, 36, 36);
+        layout->setSpacing(16);
 
-        const std::vector<HashResult> results = identifyHash(hash);
+        auto *backButton = new QPushButton("← BACK TO FOUNDATIONS");
+        backButton->setObjectName("secondary");
+        connect(backButton, &QPushButton::clicked, this, [this]() {
+            pages->setCurrentIndex(1);
+            navButtons[1]->setChecked(true);
+        });
 
-        if (results.empty()) {
-            output->setPlainText("[-] No matching hash format found.");
-            return;
-        }
+        auto *title = new QLabel("File Identifier");
+        title->setObjectName("pageTitle");
 
-        QString resultText;
+        auto *description = new QLabel("Magic byte / file signature analysis");
+        description->setObjectName("muted");
 
-        for (const HashResult& result : results) {
-            resultText += "Algorithm: "
-                + QString::fromStdString(result.name) + "\n";
+        auto *fileLabel = new QLabel("TARGET FILE");
+        fileLabel->setObjectName("eyebrow");
 
-            resultText += "Description: "
-                + QString::fromStdString(result.description) + "\n\n";
-        }
+        auto *filePath = new QLineEdit;
+        filePath->setReadOnly(true);
+        filePath->setPlaceholderText("No file selected...");
 
-        output->setPlainText(resultText);
-    });
+        auto *browseButton = new QPushButton("BROWSE FILE");
+        browseButton->setObjectName("primary");
+        browseButton->setFixedWidth(140);
 
-    // Clear
-    connect(clearButton, &QPushButton::clicked,
-            this, [input, output]() {
-        input->clear();
-        output->clear();
-    });
+        auto *actions = new QHBoxLayout;
+        auto *identifyButton = new QPushButton("ANALYZE");
+        identifyButton->setObjectName("primary");
+        auto *clearButton = new QPushButton("CLEAR");
+        clearButton->setObjectName("secondary");
 
-    // Layout
-    layout->addWidget(backButton, 0, Qt::AlignLeft);
-    layout->addWidget(title);
-    layout->addWidget(description);
+        actions->addWidget(identifyButton);
+        actions->addWidget(clearButton);
+        actions->addStretch();
 
-    layout->addSpacing(15);
+        auto *outputLabel = new QLabel("SIGNATURE MATCHES");
+        outputLabel->setObjectName("eyebrow");
 
-    layout->addWidget(inputLabel);
-    layout->addWidget(input);
+        auto *output = new QTextEdit;
+        output->setReadOnly(true);
+        output->setPlaceholderText("Detected formats will appear here...");
+        output->setMinimumHeight(240);
 
-    layout->addLayout(actions);
+        connect(browseButton, &QPushButton::clicked, this, [this, filePath, output]() {
+            const QString path = QFileDialog::getOpenFileName(
+                this, "Select target file", QString(), "All files (*)");
+            if (!path.isEmpty()) {
+                filePath->setText(path);
+                output->clear();
+            }
+        });
 
-    layout->addWidget(outputLabel);
-    layout->addWidget(output);
+        connect(identifyButton, &QPushButton::clicked, this, [filePath, output]() {
+            const QString path = filePath->text();
+            if (path.isEmpty()) {
+                output->setPlainText("[-] No file selected.");
+                return;
+            }
 
-    layout->addStretch();
+            std::vector<unsigned char> header;
+            if (!readFileHeader(path.toStdString(), header)) {
+                output->setPlainText("[-] Unable to read file header.");
+                return;
+            }
 
-    return page;
-}
+            const auto results = identifyFile(header);
+            if (results.empty()) {
+                output->setPlainText("[-] No matching signature found.");
+                return;
+            }
 
-    QWidget *createModulePage(
-    const QString &titleText,
-    const QString &description,
-    const QStringList &modules,
-    std::function<void(int)> onModuleSelected = {}
-) {
-        auto *page = new QWidget;
-        auto *layout = new QVBoxLayout(page);
+            QString resultText;
+            for (const auto& result : results) {
+                resultText += "▸ " + QString::fromStdString(result.name) + "\n";
+                resultText += "  " + QString::fromStdString(result.description) + "\n\n";
+            }
+            output->setPlainText(resultText);
+        });
 
-        layout->setContentsMargins(32, 30, 32, 25);
+        connect(clearButton, &QPushButton::clicked, this, [filePath, output]() {
+            filePath->clear();
+            output->clear();
+        });
+
+        layout->addWidget(backButton, 0, Qt::AlignLeft);
+        layout->addWidget(title);
+        layout->addWidget(description);
+        layout->addSpacing(10);
+        layout->addWidget(fileLabel);
+        layout->addWidget(filePath);
+        layout->addWidget(browseButton, 0, Qt::AlignLeft);
+        layout->addLayout(actions);
+        layout->addWidget(outputLabel);
+        layout->addWidget(output);
+        layout->addStretch();
+
+        return makeScrollable(content);
+    }
+
+    QWidget *createModulePage(const QString &titleText, const QString &description,
+                              const QStringList &modules,
+                              std::function<void(int)> onModuleSelected = {}) {
+        auto *content = new QWidget;
+        auto *layout = new QVBoxLayout(content);
+        layout->setContentsMargins(36, 30, 36, 36);
         layout->setSpacing(18);
 
         auto *title = new QLabel(titleText);
@@ -852,46 +1192,29 @@ QWidget *createCaesarPage() {
         grid->setSpacing(14);
 
         for (int i = 0; i < modules.size(); ++i) {
-            // Create each tool card only once.
-            auto *card = createToolCard(
-                modules[i],
-                "Cybersecurity development utility.",
-                titleText.toUpper(),
-                (titleText == "Foundations" && i <= 2)
-                    ? "AVAILABLE"
-                    : "PLANNED"
-            );
+            QString status = (titleText == "Foundations" && i <= 3) ? "ONLINE" : "LOCKED";
+            auto *card = createToolCard(modules[i], "Security utility module.",
+                                        titleText.toUpper(), status);
 
             grid->addWidget(card, i / 2, i % 2);
 
-            // Connect the Explore button of the first module.
-            // Connect the Explore button of each module.
             if (onModuleSelected) {
-                auto *button = card->findChild<QPushButton *>();
-
+                auto *button = card->findChild<QPushButton*>();
                 if (button) {
-                    connect(
-                        button,
-                        &QPushButton::clicked,
-                        this,
-                        [onModuleSelected, i]() {
-                            onModuleSelected(i);
-                        }
-                    );
+                    connect(button, &QPushButton::clicked, this,
+                            [onModuleSelected, i]() { onModuleSelected(i); });
                 }
             }
         }
 
         layout->addLayout(grid);
         layout->addStretch();
-
-        return page;
+        return makeScrollable(content);
     }
 
     // --------------------------------
     // MAIN INTERFACE
     // --------------------------------
-
     void setupInterface() {
         auto *central = new QWidget;
         central->setObjectName("central");
@@ -901,138 +1224,119 @@ QWidget *createCaesarPage() {
         root->setSpacing(0);
 
         // Sidebar
-
         auto *sidebar = new QFrame;
         sidebar->setObjectName("sidebar");
-        sidebar->setFixedWidth(235);
+        sidebar->setFixedWidth(228);
 
         auto *sideLayout = new QVBoxLayout(sidebar);
-        sideLayout->setContentsMargins(17, 25, 17, 20);
-        sideLayout->setSpacing(8);
+        sideLayout->setContentsMargins(16, 24, 16, 18);
+        sideLayout->setSpacing(6);
 
         auto *logo = new QLabel("KRYPTONSEC");
         logo->setObjectName("logo");
 
-        auto *logoSub = new QLabel("SECURITY TOOLKIT");
+        auto *logoSub = new QLabel("SECURITY ARSENAL");
         logoSub->setObjectName("logoSub");
 
         sideLayout->addWidget(logo);
         sideLayout->addWidget(logoSub);
-        sideLayout->addSpacing(35);
+        sideLayout->addSpacing(32);
 
         auto *workspace = new QLabel("WORKSPACE");
         workspace->setObjectName("section");
-
         sideLayout->addWidget(workspace);
-        sideLayout->addWidget(createNav("⌂   Dashboard", 0));
+        sideLayout->addWidget(createNav("⌂  Command Center", 0));
 
-        sideLayout->addSpacing(20);
+        sideLayout->addSpacing(18);
 
-        auto *categories = new QLabel("CATEGORIES");
+        auto *categories = new QLabel("MODULES");
         categories->setObjectName("section");
-
         sideLayout->addWidget(categories);
 
-        sideLayout->addWidget(createNav("◈   Foundations", 1));
-        sideLayout->addWidget(createNav("⌁   Networking", 2));
-        sideLayout->addWidget(createNav("⚙   System", 3));
+        sideLayout->addWidget(createNav("◈  Foundations", 1));
+        sideLayout->addWidget(createNav("⌁  Networking", 2));
+        sideLayout->addWidget(createNav("⚙  System", 3));
 
         sideLayout->addStretch();
-
-        sideLayout->addWidget(createNav("⚙   Settings", 4));
+        sideLayout->addWidget(createNav("⚙  Settings", 4));
 
         // Main area
-
         auto *mainArea = new QWidget;
-        auto *mainLayout = new QVBoxLayout(mainArea);
+        mainArea->setObjectName("mainArea");
 
+        auto *mainLayout = new QVBoxLayout(mainArea);
         mainLayout->setContentsMargins(0, 0, 0, 0);
         mainLayout->setSpacing(0);
 
         // Topbar
-
         auto *topbar = new QFrame;
         topbar->setObjectName("topbar");
-        topbar->setFixedHeight(65);
+        topbar->setFixedHeight(56);
 
         auto *topLayout = new QHBoxLayout(topbar);
-        topLayout->setContentsMargins(25, 10, 25, 10);
+        topLayout->setContentsMargins(28, 0, 28, 0);
 
-        auto *breadcrumb = new QLabel(
-            "KRYPTONSEC  /  WORKSPACE"
-        );
+        auto *breadcrumb = new QLabel("KRYPTONSEC  //  OPERATIONAL");
         breadcrumb->setObjectName("muted");
+        breadcrumb->setStyleSheet("font-size: 11px; letter-spacing: 1px;");
 
         auto *search = new QLineEdit;
-        search->setPlaceholderText("Search tools...");
-        search->setMaximumWidth(220);
+        search->setPlaceholderText("Search modules...");
+        search->setMaximumWidth(210);
 
-        auto *status = new QLabel("●  SYSTEM STATUS : ONLINE");
+        auto *status = new QLabel("●  SYSTEM ONLINE");
         status->setStyleSheet(
-            "color: #4ADE80; font-size: 10px; font-weight: bold;"
+            "color: #4ADE80; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;"
         );
 
         topLayout->addWidget(breadcrumb);
         topLayout->addStretch();
         topLayout->addWidget(search);
-        topLayout->addSpacing(15);
+        topLayout->addSpacing(18);
         topLayout->addWidget(status);
 
         // Pages
-
         pages = new QStackedWidget;
 
-        pages->addWidget(createDashboard());
-
+        pages->addWidget(createDashboard()); // 0
 
         pages->addWidget(createModulePage(
-    "Foundations",
-    "Cryptographic and fundamental security algorithms.",
-    {"Caesar Cipher", "Base64 Encoder", "Hashing"},
-    [this](int moduleIndex) {
-
-            switch (moduleIndex) {
-                case 0:
-                    pages->setCurrentIndex(5);
-                    break;
-
-                case 1:
-                    pages->setCurrentIndex(6);
-                    break;
-                case 2:
-                    pages->setCurrentIndex(7);
-                    break;
-                default:
-                    break;
+            "Foundations",
+            "Core cryptographic and analysis primitives.",
+            {"Caesar Cipher", "Base64 Encoder", "Hash Identifier", "File Identifier"},
+            [this](int moduleIndex) {
+                switch (moduleIndex) {
+                    case 0: pages->setCurrentIndex(5); break;
+                    case 1: pages->setCurrentIndex(6); break;
+                    case 2: pages->setCurrentIndex(7); break;
+                    case 3: pages->setCurrentIndex(8); break;
                 }
             }
-        ));
-
+        )); // 1
 
         pages->addWidget(createModulePage(
             "Networking",
-            "Network communication and analysis.",
+            "Network reconnaissance and communication tools.",
             {"Port Scanner", "TCP Client", "TCP Server"}
-        ));
+        )); // 2
 
         pages->addWidget(createModulePage(
             "System",
-            "System inspection and security utilities.",
+            "Host inspection and low-level utilities.",
             {"Process Manager", "File Analyzer"}
-        ));
+        )); // 3
 
         pages->addWidget(createModulePage(
             "Settings",
-            "Configure your application.",
+            "Application configuration.",
             {"Appearance", "About KryptonSec"}
-        ));
+        )); // 4
 
-        // Index 5: Caesar Cipher tool page.
-        pages->addWidget(createCaesarPage());
-        // Index 6: Base64 Encoder / Decoder
-        pages->addWidget(createBase64Page());
-        // Index 7: Hash Identifier
-        pages->addWidget(createHashIdentifierPage());
+        pages->addWidget(createCaesarPage());          // 5
+        pages->addWidget(createBase64Page());          // 6
+        pages->addWidget(createHashIdentifierPage());  // 7
+        pages->addWidget(createFileIdentifierPage());  // 8
+
         mainLayout->addWidget(topbar);
         mainLayout->addWidget(pages, 1);
 
@@ -1040,14 +1344,12 @@ QWidget *createCaesarPage() {
         root->addWidget(mainArea, 1);
 
         setCentralWidget(central);
-
         navButtons[0]->setChecked(true);
     }
 };
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
-
     app.setApplicationName("KryptonSec");
     app.setOrganizationName("KryptonSec");
 

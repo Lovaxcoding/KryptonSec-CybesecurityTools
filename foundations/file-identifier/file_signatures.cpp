@@ -1,0 +1,51 @@
+#include "file_signatures.hpp"
+
+const std::vector<FileSignature>& getFileSignatures() {
+
+    static const std::vector<FileSignature> signatures = {
+
+        {"PDF", "Portable Document Format",
+            {0x25, 0x50, 0x44, 0x46}},
+
+        {"ZIP", "ZIP Archive",
+            {0x50, 0x4B, 0x03, 0x04}},
+
+        {"GZIP", "GZIP Compressed File",
+            {0x1F, 0x8B}},
+
+        {"PNG", "Portable Network Graphics",
+            {0x89, 0x50, 0x4E, 0x47,
+             0x0D, 0x0A, 0x1A, 0x0A}},
+
+        {"JPEG", "JPEG Image",
+            {0xFF, 0xD8, 0xFF}},
+
+        {"GIF", "Graphics Interchange Format",
+            {0x47, 0x49, 0x46, 0x38}},
+
+        {"ELF", "Executable and Linkable Format",
+            {0x7F, 0x45, 0x4C, 0x46}},
+
+        {"PE", "Windows Executable Candidate (MZ)",
+            {0x4D, 0x5A}},
+
+        {"RAR4", "RAR Archive",
+            {0x52, 0x61, 0x72, 0x21,
+             0x1A, 0x07, 0x00}},
+
+        {"RAR5", "RAR5 Archive",
+            {0x52, 0x61, 0x72, 0x21,
+             0x1A, 0x07, 0x01, 0x00}},
+
+        {"7-ZIP", "7-Zip Archive",
+            {0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C}},
+
+        {"SQLite", "SQLite Database",
+            {0x53, 0x51, 0x4C, 0x69,
+             0x74, 0x65, 0x20, 0x66,
+             0x6F, 0x72, 0x6D, 0x61,
+             0x74, 0x20, 0x33, 0x00}}
+    };
+
+    return signatures;
+}
